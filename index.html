@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PAH-Cox 预后预测工具</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17202a;
+      --muted: #64707d;
+      --line: #d8dee6;
+      --panel: #ffffff;
+      --soft: #f5f7fa;
+      --accent: #0f766e;
+      --accent-2: #b45309;
+      --danger: #b91c1c;
+      --ok: #166534;
+      --shadow: 0 18px 45px rgba(18, 30, 48, .12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      background:
+        linear-gradient(115deg, rgba(15, 118, 110, .10), transparent 32%),
+        linear-gradient(245deg, rgba(180, 83, 9, .11), transparent 34%),
+        #eef2f6;
+    }
+
+    button, input, select { font: inherit; }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 320px minmax(0, 1fr);
+    }
+
+    aside {
+      background: rgba(255, 255, 255, .86);
+      border-right: 1px solid var(--line);
+      padding: 24px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow: auto;
+      backdrop-filter: blur(12px);
+    }
+
+    main {
+      padding: 28px;
+      display: grid;
+      gap: 20px;
+      align-content: start;
+    }
+
+    h1, h2, h3, p { margin: 0; }
+
+    h1 {
+      font-size: 24px;
+      line-height: 1.18;
+      letter-spacing: 0;
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: 16px;
+      margin-bottom: 14px;
+    }
+
+    h3 {
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 13px;
+      margin-bottom: 22px;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, .92);
+      border: 1px solid rgba(216, 222, 230, .9);
+      box-shadow: var(--shadow);
+      border-radius: 8px;
+      padding: 20px;
+    }
+
+    .form {
+      display: grid;
+      gap: 14px;
+    }
+
+    label {
+      display: grid;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    input, select {
+      width: 100%;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      padding: 9px 10px;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(15, 118, 110, .14);
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 16px;
+    }
+
+    button {
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 9px 12px;
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    button:hover { filter: brightness(.98); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(340px, .9fr);
+      gap: 20px;
+    }
+
+    .metric-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 92px;
+    }
+
+    .metric .label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .metric .value {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.1;
+      overflow-wrap: anywhere;
+    }
+
+    .risk-low { color: var(--ok); }
+    .risk-high { color: var(--danger); }
+
+    .survival-chart {
+      width: 100%;
+      height: 260px;
+      display: block;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    .bar-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .bar-item {
+      display: grid;
+      gap: 6px;
+    }
+
+    .bar-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .bar-track {
+      height: 14px;
+      border-radius: 4px;
+      background: #e8edf3;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+    }
+
+    .bar-fill.negative { background: var(--accent-2); }
+
+    .params {
+      display: grid;
+      gap: 16px;
+    }
+
+    details {
+      border-top: 1px solid var(--line);
+      padding-top: 16px;
+      margin-top: 18px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 14px;
+    }
+
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.55;
+      margin-top: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      overflow: hidden;
+      border-radius: 8px;
+    }
+
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 10px 8px;
+      text-align: left;
+    }
+
+    th {
+      color: var(--muted);
+      background: var(--soft);
+      font-size: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .app { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; }
+      .grid, .metric-grid { grid-template-columns: 1fr; }
+      main { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside>
+      <h1>PAH-Cox 预后预测工具</h1>
+      <p class="subtitle">Research use only. Replace the example coefficients with your fitted Cox model before interpretation.</p>
+
+      <section class="form" aria-label="patient inputs">
+        <h2>患者变量</h2>
+        <label>Age
+          <input id="age" type="number" min="0" max="120" step="1" value="62">
+        </label>
+        <label>Stage
+          <select id="stage">
+            <option value="I">I</option>
+            <option value="II">II</option>
+            <option value="III" selected>III</option>
+            <option value="IV">IV</option>
+          </select>
+        </label>
+        <label>PAH_score
+          <input id="pah" type="number" step="0.001" value="0.85">
+        </label>
+        <label>AFP
+          <input id="afp" type="number" min="0" step="0.01" value="120">
+        </label>
+
+        <div class="toolbar">
+          <button class="primary" id="calculate">计算</button>
+          <button id="reset">重置</button>
+          <button id="download">下载结果</button>
+        </div>
+      </section>
+
+      <details open>
+        <summary>模型参数</summary>
+        <div class="params">
+          <h3>Cox coefficients</h3>
+          <div class="row">
+            <label>beta_age
+              <input id="bAge" type="number" step="0.001" value="0.020">
+            </label>
+            <label>beta_PAH
+              <input id="bPah" type="number" step="0.001" value="0.620">
+            </label>
+          </div>
+          <div class="row">
+            <label>beta_AFP
+              <input id="bAfp" type="number" step="0.001" value="0.004">
+            </label>
+            <label>AFP transform
+              <select id="afpTransform">
+                <option value="raw" selected>raw</option>
+                <option value="log2">log2(AFP+1)</option>
+                <option value="ln">ln(AFP+1)</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <label>Stage II
+              <input id="bStageII" type="number" step="0.001" value="0.350">
+            </label>
+            <label>Stage III
+              <input id="bStageIII" type="number" step="0.001" value="0.760">
+            </label>
+          </div>
+          <label>Stage IV
+            <input id="bStageIV" type="number" step="0.001" value="1.180">
+          </label>
+
+          <h3>Centering and baseline</h3>
+          <div class="row">
+            <label>Age reference
+              <input id="refAge" type="number" step="0.1" value="60">
+            </label>
+            <label>PAH reference
+              <input id="refPah" type="number" step="0.001" value="0">
+            </label>
+          </div>
+          <div class="row">
+            <label>AFP reference
+              <input id="refAfp" type="number" step="0.001" value="0">
+            </label>
+            <label>Risk cutoff, LP
+              <input id="cutoff" type="number" step="0.001" value="0">
+            </label>
+          </div>
+          <div class="row">
+            <label>S0 1-year
+              <input id="s1" type="number" min="0.001" max="1" step="0.001" value="0.920">
+            </label>
+            <label>S0 3-year
+              <input id="s3" type="number" min="0.001" max="1" step="0.001" value="0.780">
+            </label>
+          </div>
+          <label>S0 5-year
+            <input id="s5" type="number" min="0.001" max="1" step="0.001" value="0.650">
+          </label>
+        </div>
+        <p class="note">Stage I is the reference level. Baseline survival should match the same centering strategy used by your Cox model.</p>
+      </details>
+    </aside>
+
+    <main>
+      <section class="metric-grid" aria-label="summary">
+        <div class="metric">
+          <div class="label">Linear predictor</div>
+          <div class="value" id="lp">-</div>
+        </div>
+        <div class="metric">
+          <div class="label">Relative risk</div>
+          <div class="value" id="rr">-</div>
+        </div>
+        <div class="metric">
+          <div class="label">Risk group</div>
+          <div class="value" id="group">-</div>
+        </div>
+        <div class="metric">
+          <div class="label">5-year survival</div>
+          <div class="value" id="surv5">-</div>
+        </div>
+      </section>
+
+      <div class="grid">
+        <section class="panel">
+          <h2>生存概率</h2>
+          <canvas class="survival-chart" id="chart" width="900" height="360"></canvas>
+          <table aria-label="survival table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Baseline S0(t)</th>
+                <th>Predicted S(t)</th>
+                <th>Event risk</th>
+              </tr>
+            </thead>
+            <tbody id="survivalRows"></tbody>
+          </table>
+        </section>
+
+        <section class="panel">
+          <h2>变量贡献</h2>
+          <div class="bar-list" id="contrib"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const ids = [
+      "age", "stage", "pah", "afp", "bAge", "bPah", "bAfp", "afpTransform",
+      "bStageII", "bStageIII", "bStageIV", "refAge", "refPah", "refAfp",
+      "cutoff", "s1", "s3", "s5"
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const num = (id) => Number($(id).value || 0);
+
+    function transformAfp(value) {
+      const mode = $("afpTransform").value;
+      if (mode === "log2") return Math.log2(value + 1);
+      if (mode === "ln") return Math.log(value + 1);
+      return value;
+    }
+
+    function stageCoefficient(stage) {
+      if (stage === "II") return num("bStageII");
+      if (stage === "III") return num("bStageIII");
+      if (stage === "IV") return num("bStageIV");
+      return 0;
+    }
+
+    function fmt(value, digits = 3) {
+      if (!Number.isFinite(value)) return "-";
+      return value.toFixed(digits);
+    }
+
+    function pct(value) {
+      if (!Number.isFinite(value)) return "-";
+      return `${(value * 100).toFixed(1)}%`;
+    }
+
+    function calculate() {
+      const age = num("age");
+      const pah = num("pah");
+      const afp = num("afp");
+      const refAge = num("refAge");
+      const refPah = num("refPah");
+      const refAfp = transformAfp(num("refAfp"));
+      const afpValue = transformAfp(afp);
+
+      const contributions = [
+        { label: "Age", value: num("bAge") * (age - refAge) },
+        { label: `Stage ${$("stage").value}`, value: stageCoefficient($("stage").value) },
+        { label: "PAH_score", value: num("bPah") * (pah - refPah) },
+        { label: "AFP", value: num("bAfp") * (afpValue - refAfp) }
+      ];
+
+      const lp = contributions.reduce((sum, item) => sum + item.value, 0);
+      const rr = Math.exp(lp);
+      const cutoff = num("cutoff");
+      const group = lp >= cutoff ? "High" : "Low";
+      const survival = [
+        { time: 1, s0: num("s1") },
+        { time: 3, s0: num("s3") },
+        { time: 5, s0: num("s5") }
+      ].map(item => ({
+        ...item,
+        predicted: Math.pow(item.s0, rr)
+      }));
+
+      $("lp").textContent = fmt(lp);
+      $("rr").textContent = fmt(rr);
+      $("group").textContent = group;
+      $("group").className = `value ${group === "High" ? "risk-high" : "risk-low"}`;
+      $("surv5").textContent = pct(survival[2].predicted);
+
+      renderSurvivalRows(survival);
+      renderContributions(contributions);
+      renderChart(survival);
+
+      return { age, stage: $("stage").value, pah, afp, lp, rr, group, survival, contributions };
+    }
+
+    function renderSurvivalRows(survival) {
+      $("survivalRows").innerHTML = survival.map(item => `
+        <tr>
+          <td>${item.time}-year</td>
+          <td>${pct(item.s0)}</td>
+          <td>${pct(item.predicted)}</td>
+          <td>${pct(1 - item.predicted)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderContributions(contributions) {
+      const maxAbs = Math.max(...contributions.map(item => Math.abs(item.value)), 0.01);
+      $("contrib").innerHTML = contributions.map(item => {
+        const width = Math.max(2, Math.abs(item.value) / maxAbs * 100);
+        const cls = item.value < 0 ? "bar-fill negative" : "bar-fill";
+        return `
+          <div class="bar-item">
+            <div class="bar-head">
+              <span>${item.label}</span>
+              <span>${fmt(item.value)}</span>
+            </div>
+            <div class="bar-track"><div class="${cls}" style="width:${width}%"></div></div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderChart(survival) {
+      const canvas = $("chart");
+      const ctx = canvas.getContext("2d");
+      const width = canvas.width;
+      const height = canvas.height;
+      const pad = { left: 58, right: 24, top: 24, bottom: 46 };
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = "#d8dee6";
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad.top + i * (height - pad.top - pad.bottom) / 4;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(width - pad.right, y);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = "#64707d";
+      ctx.font = "14px Arial";
+      ctx.textAlign = "right";
+      for (let i = 0; i <= 4; i++) {
+        const val = 1 - i * 0.25;
+        const y = pad.top + i * (height - pad.top - pad.bottom) / 4 + 5;
+        ctx.fillText(`${Math.round(val * 100)}%`, pad.left - 10, y);
+      }
+
+      const xFor = (time) => pad.left + (time / 5) * (width - pad.left - pad.right);
+      const yFor = (s) => pad.top + (1 - s) * (height - pad.top - pad.bottom);
+
+      const points = [{ time: 0, predicted: 1 }, ...survival];
+      ctx.strokeStyle = "#0f766e";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      points.forEach((point, index) => {
+        const x = xFor(point.time);
+        const y = yFor(point.predicted);
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f766e";
+      points.slice(1).forEach(point => {
+        const x = xFor(point.time);
+        const y = yFor(point.predicted);
+        ctx.beginPath();
+        ctx.arc(x, y, 6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#17202a";
+      ctx.textAlign = "center";
+      ctx.font = "14px Arial";
+      [1, 3, 5].forEach(time => ctx.fillText(`${time}y`, xFor(time), height - 16));
+
+      ctx.save();
+      ctx.translate(18, height / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText("Survival probability", 0, 0);
+      ctx.restore();
+    }
+
+    function downloadResult() {
+      const result = calculate();
+      const rows = [
+        ["variable", "value"],
+        ["age", result.age],
+        ["stage", result.stage],
+        ["PAH_score", result.pah],
+        ["AFP", result.afp],
+        ["linear_predictor", result.lp],
+        ["relative_risk", result.rr],
+        ["risk_group", result.group],
+        ["survival_1y", result.survival[0].predicted],
+        ["survival_3y", result.survival[1].predicted],
+        ["survival_5y", result.survival[2].predicted]
+      ];
+      const csv = rows.map(row => row.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "pah_cox_prediction.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function resetDefaults() {
+      const defaults = {
+        age: "62", stage: "III", pah: "0.85", afp: "120", bAge: "0.020",
+        bPah: "0.620", bAfp: "0.004", afpTransform: "raw", bStageII: "0.350",
+        bStageIII: "0.760", bStageIV: "1.180", refAge: "60", refPah: "0",
+        refAfp: "0", cutoff: "0", s1: "0.920", s3: "0.780", s5: "0.650"
+      };
+      Object.entries(defaults).forEach(([id, value]) => { $(id).value = value; });
+      calculate();
+    }
+
+    ids.forEach(id => $(id).addEventListener("input", calculate));
+    $("calculate").addEventListener("click", calculate);
+    $("reset").addEventListener("click", resetDefaults);
+    $("download").addEventListener("click", downloadResult);
+    calculate();
+  </script>
+</body>
+</html>
